@@ -49,7 +49,7 @@ WATCH_FOLDER = r""
 # startup_run.bat, which supplies the password itself through the
 # AUTO_PASSWORD_ENV environment variable below - the check still runs and
 # still has to match ACCESS_PASSWORD exactly, it is just not typed by hand.
-ACCESS_PASSWORD = "core2673"
+ACCESS_PASSWORD = ""
 
 # =========================================================================
 # Constants
