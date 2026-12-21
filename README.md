@@ -16,5 +16,5 @@
 
 Use responsibly!
 
-**Version:** 2.7.9  
+**Version:** 2.8.1  
 **Release date:** 2026-12-21
