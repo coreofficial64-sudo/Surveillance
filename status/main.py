@@ -634,17 +634,24 @@ def paginate(lines, page_size=PAGE_SIZE):
                 break
 
 
-def show_filtered_log(entries, scope_folder: str):
-    """Show entries whose path is under scope_folder, grouped by date and
-    paginated so a huge result isn't dumped all at once."""
-    matched = [e for e in entries if e["ok"] and path_under(e["path"], scope_folder)]
+def show_filtered_log(entries, scope_path: str, exact: bool = False):
+    """Show entries matching scope_path, grouped by date and paginated so a
+    huge result isn't dumped all at once. If exact is True, scope_path is a
+    single file and only entries for that exact path are shown; otherwise
+    scope_path is a folder and everything under it (recursively) is shown."""
+    if exact:
+        matched = [e for e in entries if e["ok"] and _norm(e["path"]) == _norm(scope_path)]
+    else:
+        matched = [e for e in entries if e["ok"] and path_under(e["path"], scope_path)]
     tampered = [e for e in entries if not e["ok"]]
     total = len(matched)
     if total == 0 and not tampered:
-        print(f"(no log entries under {scope_folder})")
+        what = "for file" if exact else "under"
+        print(f"(no log entries {what} {scope_path})")
         return
 
-    print(f"=== {total} event(s) under: {scope_folder} ===")
+    what = "for file" if exact else "under"
+    print(f"=== {total} event(s) {what}: {scope_path} ===")
     if tampered:
         print(f"(!) {len(tampered)} tampered/unreadable entr{'y' if len(tampered) == 1 else 'ies'} in the log set:")
         for e in tampered:
@@ -729,8 +736,15 @@ def browse(log_folder: str, watch_folder: str, key: bytes):
         if not raw:
             continue
         parts = raw.split(None, 1)
-        cmd = parts[0].lower()
-        arg = parts[1] if len(parts) > 1 else ""
+        first = parts[0]
+        rest = parts[1] if len(parts) > 1 else ""
+        if first.lower() == "cd":
+            cmd, arg = "cd", rest
+        elif first.lower().startswith("cd") and len(first) > 2:
+            # supports "cd.." / "cd..\sub" typed with no space, like Windows
+            cmd, arg = "cd", first[2:] + ((" " + rest) if rest else "")
+        else:
+            cmd, arg = first.lower(), rest
 
         if cmd in ("exit", "quit"):
             break
@@ -740,6 +754,7 @@ def browse(log_folder: str, watch_folder: str, key: bytes):
             print("tree [depth]  - show folder structure from here (default depth 6)")
             print("log           - show log entries for this folder and everything below it")
             print("log <folder>  - show log entries for a subfolder and everything below it")
+            print("log <file>    - show log entries for just that one file")
             print("all / 전체    - show log entries for the ENTIRE watched folder, regardless of where you are")
             print("exit          - quit")
         elif cmd == "cd":
@@ -756,11 +771,17 @@ def browse(log_folder: str, watch_folder: str, key: bytes):
                 print(ln)
         elif cmd == "log":
             entries = load_all_entries(log_folder, key)
-            scope = cwd if not arg.strip() else os.path.normpath(os.path.join(cwd, arg.strip()))
-            if arg.strip() and not os.path.isdir(scope):
-                print(f"No such folder: {arg}")
-                continue
-            show_filtered_log(entries, scope)
+            arg_str = arg.strip()
+            if not arg_str:
+                show_filtered_log(entries, cwd, exact=False)
+            else:
+                candidate = os.path.normpath(os.path.join(cwd, arg_str))
+                if os.path.isdir(candidate):
+                    show_filtered_log(entries, candidate, exact=False)
+                elif os.path.isfile(candidate):
+                    show_filtered_log(entries, candidate, exact=True)
+                else:
+                    print(f"No such file or folder: {arg_str}")
         elif cmd in ("all", "전체"):
             entries = load_all_entries(log_folder, key)
             show_filtered_log(entries, watch_folder)
