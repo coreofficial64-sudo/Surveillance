@@ -14,7 +14,5 @@
 
 **Note:** Logs may be incomplete or inaccurate depending on system conditions and monitoring limitations.
 
-Use responsibly!
-
 **Version:** 2.8.1  
 **Release date:** 2026-12-21
